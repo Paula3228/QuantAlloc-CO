@@ -37,20 +37,10 @@ Cada herramienta fue seleccionada bajo un criterio de eficiencia y estándar de 
 * **APIs Financieras:** Su uso garantiza que la herramienta se alimente de las condiciones vivas del mercado. Un modelo de toma de decisiones no puede depender de archivos estáticos desactualizados.
 * **SQL (MySQL):** Implementado para garantizar la persistencia e integridad de los datos. En un entorno corporativo, optimizar las consultas y evitar llamadas redundantes a servicios externos es vital. Usar SQL demuestra comprensión de la arquitectura de datos empresariales.
 
----
-
 ## 🏗️ Arquitectura del Sistema y Fases de Desarrollo
 
-El desarrollo de este software está estructurado de forma secuencial en tres fases lógicas. Esta modularidad garantiza que la extracción de datos sea independiente del cálculo matemático, asegurando la robustez del sistema.
+El desarrollo de este software está estructurado de forma secuencial en tres fases lógicas. Para evitar el problema de *"garbage in, garbage out"*, la arquitectura incluye una capa de valoración cuantitativa (Screening) previa a la optimización, garantizando que el algoritmo solo trabaje con activos que cumplen con los criterios técnicos de riesgo y sensibilidad.
 
-### 🚧 Fase 1: Infraestructura y Bases de Datos (El Cimiento)
-El desarrollo de cualquier modelo cuantitativo robusto comienza por garantizar la integridad, persistencia y disponibilidad de la información. Esta fase se centra en la ingeniería de datos pura. Al conectar el sistema a APIs financieras para capturar el comportamiento de instrumentos (como los TES y activos de la BVC) y almacenarlos en un esquema relacional estructurado en MySQL, se elimina la dependencia de archivos planos estáticos. Esta decisión arquitectónica simula un entorno de producción real: el motor matemático consumirá series de tiempo limpias y actualizadas directamente mediante consultas SQL, minimizando la latencia, evitando llamadas redundantes a servidores externos y previniendo errores de formato.
-
-### ⚙️ Fase 2: Motor de Optimización y Reglas de Negocio (El Cerebro)
-La separación de esta fase responde a un principio estricto de arquitectura modular: la lógica matemática debe operar de manera independiente a la tubería de extracción de datos. En esta etapa se procesan las matrices de covarianza y los retornos esperados utilizando solucionadores numéricos en Python. El núcleo es la implementación del algoritmo de optimización para trazar la frontera eficiente, pero condicionado a las reglas paramétricas de la Asignación Estratégica de Activos (SAA). Esto asegura que la optimización no sea un simple cálculo matemático ciego, sino un modelo que respeta estrictamente los topes de riesgo y las restricciones operativas del perfil del inversionista.
-
-### 📊 Fase 3: Salidas, Métricas y Escalabilidad (El Entregable)
-Un modelo financiero carece de valor de negocio si sus resultados no son interpretables por un comité de inversiones o un cliente final. Esta fase final traduce la complejidad del arreglo de pesos ($W_i$) en métricas corporativas estándar y procesables: Ratio de Sharpe, volatilidad esperada del portafolio y análisis de sensibilidad macroeconómica. Al consolidar esta capa de presentación de forma independiente, el *software* queda preparado para escalar. Sienta las bases para futuras iteraciones del proyecto, permitiendo conectar los resultados a *dashboards* interactivos o integrar canalizaciones de Machine Learning para proyectar regímenes de riesgo sin tener que reescribir el código base.
 ### Mapa de Arquitectura Lógica
 
 ```mermaid
@@ -62,26 +52,29 @@ graph TD
 
     subgraph Fase_1 [FASE 1: Infraestructura y Datos]
         A[Módulo 1: Entradas\nPerfil de Riesgo y SAA]:::fase1
-        B[Módulo 2: Ingesta de Datos\nAPIs: BVC, TES, TRM, Global]:::fase1
+        B[Módulo 2: Ingesta de Datos\nAPIs: BVC, TES, TRM]:::fase1
         C[(Base de Datos MySQL\nHistóricos Limpios)]:::db
         
         B -- "Limpieza y Transformación" --> C
     end
 
-    subgraph Fase_2 [FASE 2: Motor Matemático]
-        D{Módulo 3: Optimización\nMotor Markowitz / SciPy}:::fase2
+    subgraph Fase_2 [FASE 2: Valoración y Optimización]
+        H[Módulo 3: Filtro Cuantitativo\nDuración, Convexidad, DV01, Betas]:::fase2
+        D{Módulo 4: Optimización\nMotor Markowitz / SciPy}:::fase2
         
-        A -- "Restricciones y Límites\nEj. Max Renta Variable 30%" --> D
-        C -- "Consulta SQL SELECT\nMatrices de Precios" --> D
+        C -- "Consulta SQL SELECT\nPrecios, Fechas y Cupones" --> H
+        H -- "Universo de Activos Filtrado" --> D
+        A -- "Restricciones SAA\nEj. Perfil Moderado" --> D
     end
 
     subgraph Fase_3 [FASE 3: Salidas y Entregables]
-        E[Módulo 4: Reportes y Métricas]:::fase3
+        E[Módulo 5: Reportes y Métricas]:::fase3
         F[Distribución de Pesos Óptimos]:::fase3
         G[Métricas: Sharpe, Volatilidad, VaR]:::fase3
         
-        D -- "Resultados del Algoritmo" --> E
+        D -- "Resultados del Algoritmo en COP" --> E
         E --> F
         E --> G
     end
+
 
